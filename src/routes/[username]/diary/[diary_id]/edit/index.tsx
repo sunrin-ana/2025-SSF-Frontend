@@ -11,12 +11,12 @@ interface FileInfo {
   lastModified: number;
   url: string;
 }
-interface DiaryData {
-  content: string;
-  title: string;
-  category: string;
-  images: File[];
-}
+// interface DiaryData {
+//   content: string;
+//   title: string;
+//   category: string;
+//   images: File[];
+// }
 export const diaryDataLoader = routeLoader$(async ({params, cookie}) => {
   const access_token = cookie.get("access_token");
   const diary_id = params.diary_id;
@@ -45,7 +45,7 @@ export default component$(() => {
     content.value = diaryData.value.content;
     title.value = diaryData.value.title;
     category.value = diaryData.value.category;
-    selectedImages.value = diaryData.value.images;
+    // selectedImages.value = diaryData.value.images;
   })
   const handleFileSelect = $(async (selectedFile: File) => {
     if (selectedFile && selectedFile.type.startsWith('image/')) {
@@ -118,6 +118,12 @@ export default component$(() => {
           <button onClick$={() => nav(`/${location.params.username}/diary`)}>
             <i class="bi bi-trash-fill text-3xl text-black"></i>
           </button>
+          <button 
+            class="px-2"
+            onClick$={() => showPhotoUploadModal.value = true}
+           >
+            <i class="bi bi-image-fill text-black text-3xl"></i>
+          </button>
           <button onClick$={() => handleSend()}>
             <i class="bi bi-send-fill text-3xl text-black"></i>
           </button>
@@ -142,11 +148,7 @@ export default component$(() => {
               </button>
             </div>
           ))}
-          <button 
-            onClick$={() => showPhotoUploadModal.value = true}
-           >
-            <i class="bi bi-image-fill text-black text-2xl"></i>
-          </button>
+          
         </div>
 
       </div>
@@ -187,7 +189,19 @@ export default component$(() => {
         <p class="text-xs p-2 text-gray-500 text-center border-b-2 border-black mb-6">
           소중한 순간들을 기록하고 공유하세요
         </p>
-
+        {/* <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          class="opacity-0"
+          id="fileInput"
+          onChange$={async (e) => {
+            const files = (e.target as HTMLInputElement).files;
+            if (files && files.length > 0) {
+              await handleFileSelect(files[0]);
+            }
+          }}
+        /> */}
         <div 
           class={`border-2 border-dashed rounded-md h-32 flex flex-col items-center justify-center text-sm cursor-pointer transition-colors ${
             fileInfo.value 
@@ -202,25 +216,12 @@ export default component$(() => {
               await handleFileSelect(files[0]);
             }
           }}
-          onClick$={async () => {
-            if (fileRef.value) {
-              try {
-          
-                console.log('업로드됨:', { 
-                  file: fileRef.value,
-                  fileInfo: fileInfo.value
-                });
-          
-                // 업로드 후 초기화
-                fileInfo.value = null;
-                fileRef.value = null;
-                showPhotoUploadModal.value = false;
-              } catch (err) {
-                console.error('업로드 실패:', err);
-                error.value = '파일 업로드 중 오류가 발생했습니다.';
-              }
-            }
-          }}
+          // onClick$={(e) => {
+          //   // input 클릭 트리거
+          //   e.stopPropagation();
+          //   console.log("click");
+          //   fileInputRef.value?.click();
+          // }}
         >
           {fileInfo.value ? (
             <div class="text-center p-4">

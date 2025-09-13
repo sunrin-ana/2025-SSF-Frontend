@@ -78,6 +78,13 @@ export default component$(() => {
                     username: userState.username.trim(),
                     password: userState.password.trim(),
                 })
+                
+                const why = await axios.get('http://localhost:8000/api/avatar', {
+                    headers: {
+                        Authorization: `Bearer ${res.data.access_token}`,
+                    },
+                });
+                console.log(why.data);
                 console.log('Login success');
                 userState.username = '';
                 userState.password = '';

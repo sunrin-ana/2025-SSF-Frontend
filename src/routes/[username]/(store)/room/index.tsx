@@ -1,4 +1,4 @@
-import { $, component$, useSignal, useTask$, useVisibleTask$ } from "@builder.io/qwik";
+import { $, component$, useSignal, useVisibleTask$} from "@builder.io/qwik";
 import { DocumentHead } from "@builder.io/qwik-city";
 import RoomGrid from "~/components/room/RoomGrid";
 import { typechecker } from "~/utils/func";
@@ -11,22 +11,28 @@ interface Furniture {
     x : number;
     y : number;
 }
-interface Avatar {
-    id: number;
-    user_id: number;
-    avatar_type: {
-        name: string;
-        path: string
-    },
-    top_clothe_type: {
-        name: string;
-        path: string
-    },
-    bottom_clothe_type: {
-        name: string;
-        path: string
-    }
+interface SendFurniture {
+  
+  name: string;
+  image_path : string;
+
 }
+// interface Avatar {
+//     id: number;
+//     user_id: number;
+//     avatar_type: {
+//         name: string;
+//         path: string
+//     },
+//     top_clothe_type: {
+//         name: string;
+//         path: string
+//     },
+//     bottom_clothe_type: {
+//         name: string;
+//         path: string
+//     }
+// }
 interface SetAvatarType {
     avatar_type: string;
     top_clothe_type: string;
@@ -37,13 +43,13 @@ interface RoomType {
     image_path: string;
 }
 
-interface Room {
-    id: number;
-    user_id: number;
-    room_type: string;
-    room_name: string;
-    room_image_path: string;
-}
+// interface Room {
+//     id: number;
+//     user_id: number;
+//     room_type: string;
+//     room_name: string;
+//     room_image_path: string;
+// }
 export const useRoomLoader = routeLoader$(async ({cookie}) => {
     const headers = {
         Authorization: `Bearer ${cookie.get("access_token")?.value}`,
@@ -64,57 +70,186 @@ export const useRoomLoader = routeLoader$(async ({cookie}) => {
 })
 export default component$(() => {
     const data = useRoomLoader();
-    const selectedFurnitures = useSignal<Array<Furniture & {x?: number, y?: number}>>([]);
+    // const navigate = useNavigate();
+    const reloadPage = $(() => {
+      window.location.reload();
+    });
+    // 1. 소유한 가구 데이터 (layout API에서 가져옴)
+    const ownedFurnitures = useSignal<SendFurniture[]>([]);
+    // 2. 현재 배치된 가구 데이터 (room/my API에서 가져옴)
+    const placedFurnitures = useSignal<Furniture[]>([]);
+    // 3. 현재 선택된 가구 (새로 배치하려는 가구만) - 제거
+    // const selectedFurniture = useSignal<Furniture | null>(null);
      
     const selectedType = useSignal<"furniture" | "avatar" | "background">("furniture");
-    const editingPosition = useSignal<number | null>(null);
+    // const editingPosition = useSignal<number | null>(null);
     const selectedRoomType = useSignal("room_1");
     const selectedAvatar = useSignal<SetAvatarType>({
         avatar_type: "",
         top_clothe_type: "",
         bottom_clothe_type: ""
     });
-    useVisibleTask$(() => {
+    const mergedFurnitures = useSignal<Furniture[]>([] as Furniture[]);
+    // 오류 상태 관리
+    const errorMessage = useSignal<string>("");
+    const successMessage = useSignal<string>("");
+    useVisibleTask$(async () => {
+        // 기본 데이터 설정
         selectedRoomType.value = data.value.myData.room.room.room_type;
         selectedAvatar.value.avatar_type = data.value.myData.avatar.avatar_type.name;
         selectedAvatar.value.top_clothe_type = data.value.myData.avatar.top_clothe_type.name;
         selectedAvatar.value.bottom_clothe_type = data.value.myData.avatar.bottom_clothe_type.name;
-
+        ownedFurnitures.value = data.value.selectionData.furniture;
+        placedFurnitures.value = [...data.value.myData.room.furniture];
+        mergedFurnitures.value = ownedFurnitures.value.map(o => {
+          const placed = placedFurnitures.value.find(p => p.furniture_name === o.name);
+          return placed 
+            ? placed
+            : {
+                furniture_name: o.name,
+                image_path: o.image_path,
+                x: -1,
+                y: -1,
+              };
+        });
+        
     })
-    const deleteFurniture = $(async (selectedFurniture : Furniture) => {
+    // 가구 배치 함수
+    const placeFurniture = $(async (furniture: Furniture, x: number, y: number) => {
         try {
-        await axios.delete(`http://localhost:8000/api/room/furniture?x=${selectedFurniture.x}&y=${selectedFurniture.y}&furniture_name=${selectedFurniture.furniture_name}`, {headers: {Authorization: `Bearer ${getCookie("access_token")}`}});
-          selectedFurnitures.value = selectedFurnitures.value.filter((f : Furniture) => f.furniture_name !== selectedFurniture.furniture_name);
-        } catch (error : any) {console.error(error);}
-    })
-    const addFurniture = $(async (selectedFurniture : Furniture) => {
-        try { await axios.post("http://localhost:8000/api/room/furniture", {furniture_name: selectedFurniture.furniture_name,x: selectedFurniture.x,y: selectedFurniture.y,},        { headers: {       Authorization: `Bearer ${getCookie("access_token")}`,},},)
-        } catch (error : any) {console.error(error);}
-    })
-    useTask$(({track}) => {
-        track(() => selectedFurnitures.value);
-        try {
-            for (let i = 0; i < selectedFurnitures.value.length; i++) {
-                if(data.value.myData.room.room.furniture.some((f : Furniture) => f.furniture_name === selectedFurnitures.value[i].furniture_name)) {deleteFurniture(selectedFurnitures.value[i]);}
-                else {   addFurniture(selectedFurnitures.value[i]);}
+            await axios.post("http://localhost:8000/api/room/furniture", {
+                furniture_name: furniture.furniture_name,
+                x: x,
+                y: y
+            }, {
+                headers: { Authorization: `Bearer ${getCookie("access_token")}` }
+            });
+            
+            // 성공 시 placedFurnitures에 추가
+            if (!mergedFurnitures.value.find(f => f.furniture_name === furniture.furniture_name)) {
+            mergedFurnitures.value = Array.from(new Set([
+              ...mergedFurnitures.value, 
+              {
+                furniture_name: furniture.furniture_name,  // SendFurniture has 'name' property
+                image_path: furniture.image_path,
+                x: x,
+                y: y
+              }
+            ]));
+        
+            placedFurnitures.value = Array.from(new Set([...placedFurnitures.value, furniture]));
             }
-        } catch (error : any) {console.error(error);}
-    })
+            else {
+              mergedFurnitures.value =Array.from(new Set([...mergedFurnitures.value]));
+              placedFurnitures.value = Array.from(new Set([...placedFurnitures.value]));
+            }
+            console.log('Placed fu  rniture:', mergedFurnitures.value);
+            
+            return true;
+        } catch (error: any) {
+            console.error('가구 배치 실패:', error);
+            errorMessage.value = error.response.data.detail;
+            setTimeout(() => { errorMessage.value = ""; }, 10000);
+            return false;
+        }
+    });
+
+    // 가구 제거 함수
+    const removeFurniture = $(async (furniture: Furniture) => {
+        console.log(furniture + " furniture");
+        try {
+            await axios.delete(`http://localhost:8000/api/room/furniture?x=${furniture.x}&y=${furniture.y}&furniture_name=${furniture.furniture_name}`, {
+                headers: { Authorization: `Bearer ${getCookie("access_token")}` }
+            });
+            
+            placedFurnitures.value = Array.from(new Set([...placedFurnitures.value.filter(f => 
+                f.furniture_name !== furniture.furniture_name && (f.x !== furniture.x || f.y !== furniture.y)
+            )]));
+            mergedFurnitures.value = Array.from(new Set([...mergedFurnitures.value.map(f => 
+              f.furniture_name === furniture.furniture_name 
+                ? { ...f, x: -1, y: -1 } 
+                : f
+            )]));
+            return true;
+        } catch (error: any) {
+            console.error('가구 제거 실패:', error);
+            errorMessage.value = `${furniture.furniture_name} 제거에 실패했습니다.`;
+            setTimeout(() => { errorMessage.value = ""; }, 10000);
+            return false;
+        }
+    });
+
+    // 가구 위치 업데이트 함수
+    const updateFurniturePosition = $(async (furniture:Furniture, newX: number, newY: number) => {
+      if ((newX < 0 || newX >= 10) || (newY < 0 || newY >= 10)) {
+        errorMessage.value = "위치가 이상합니다.";
+        console.log(newX, newY);
+        setTimeout(() => { errorMessage.value = ""; }, 10000);
+        return false;
+      }  
+      try {
+          
+            const foundedFurniture = mergedFurnitures.value.find(f => f.x === newX && f.y === newY)
+            if (foundedFurniture) {
+                await removeFurniture(foundedFurniture);
+            }
+            //같은 이름으 가구가 이미 있나
+            console.log(placedFurnitures.value, furniture + " furniture");
+            const foundedFurniture2 = placedFurnitures.value.find(f => f.furniture_name === furniture.furniture_name)
+            if (foundedFurniture2) {
+                await removeFurniture(foundedFurniture2);
+            }
+            // 새 위치에 가구 배치
+            console.log(furniture + " 가구 움직임");
+            await placeFurniture(furniture, newX, newY);
+            
+            return true;
+        } catch (error: any) {
+            console.error('가구 위치 업데이트 실패:', error);
+            return false;
+        }
+        
+    });
+
   
     const handleChange = $( async () => {
         try {
             await axios.patch("http://localhost:8000/api/room/", {type: selectedRoomType.value}, {headers: {Authorization: `Bearer ${getCookie("access_token")}`}});
             await axios.put("http://localhost:8000/api/avatar", {avatar_type: selectedAvatar.value.avatar_type,top_clothe_type: selectedAvatar.value.top_clothe_type,bottom_clothe_type: selectedAvatar.value.bottom_clothe_type,}, {headers: {Authorization: `Bearer ${getCookie("access_token")}`}});
-        } catch (error) {console.log(error);}
+            
+          } catch (error) {console.log(error);}
     })
     return (
         <div class="flex flex-col h-full p-4">
-            <h1 class="text-2xl font-bold text-[#4b3c28] mb-6">내 방 꾸미기</h1>
+          <div class="flex flex-row justify-between items-center mb-4">
+            <h1 class="text-2xl font-bold text-[#4b3c28]">내 방 꾸미기</h1>
+            
+            {/* 오류 메시지 표시 */}
+            {errorMessage.value && (
+                <div class="px-2 bg-red-100 border border-red-400 text-red-700 rounded-lg">
+                    {errorMessage.value?errorMessage.value:"  "} 
+                </div>
+            )}
+            
+            {/* 성공 메시지 표시 */}
+            {successMessage.value && (
+                <div class=" bg-green-100 border border-green-400 text-green-700 rounded-lg">
+                    {successMessage.value?successMessage.value:"  "} 
+                </div>
+            )}
+            
+          </div>
+            
             <div class="flex flex-col md:flex-row gap-6 flex-1">
                 {/* Room Preview */}
                 <div class="flex-1 bg-white rounded-xl border border-gray-200 p-4">
                     <div class="h-full flex items-center justify-center">
-                        <RoomGrid furniture={selectedFurnitures} avatar={selectedAvatar}  roomType={selectedRoomType} />
+                      
+                        <RoomGrid 
+                            furnitures={placedFurnitures} 
+                            avatars={selectedAvatar}  
+                            roomSrc={selectedRoomType} 
+                        />
                     </div>
                 </div>
             
@@ -164,82 +299,88 @@ export default component$(() => {
                     <div class="flex-1 overflow-y-auto p-4">
                         <div class="flex flex-col gap-3">
                         {selectedType.value === "furniture" ? (
-                            data.value.selectionData.furniture.map((furniture: Furniture) => {
-                              const isSelected = selectedFurnitures.value.some(f => f.furniture_name === furniture.furniture_name);
-                              const selectedItem = selectedFurnitures.value.find(f => f.furniture_name === furniture.furniture_name);
-                              
-                              return (
-                                <div key={furniture.furniture_name} class="flex flex-col items-center gap-2">
-                                  <div 
-                                    class={`flex flex-col items-center gap-2 rounded-t-lg ${isSelected ? 'ring-2 ring-yellow-400' : ''}`}
-                                    onClick$={() => {
-                                      if (isSelected) {
-                                        selectedFurnitures.value = selectedFurnitures.value.filter(
-                                          item => item.furniture_name !== furniture.furniture_name
-                                        );
-                                      } else {
-                                        selectedFurnitures.value = [...selectedFurnitures.value, {
-                                          ...furniture,
-                                          x: 0,
-                                          y: 0
-                                        }];
+                            <div class="space-y-4">
+                              {/* 배치된 가구 목록 - 각각 입력창 표시 */}
+                              <div class="space-y-3">
+                                {mergedFurnitures.value.map((furniture: Furniture) => (
+                                  <div key={`${furniture.furniture_name}-${furniture.x}-${furniture.y}`} class="bg-white border border-text-default rounded-lg p-4">
+                                    <div class="flex items-center gap-3 mb-3">
+                                      <img 
+                                        src={`http://localhost:8000/${furniture.image_path}`} 
+                                        alt={furniture.furniture_name} 
+                                        style={{imageRendering: "pixelated"}} 
+                                        class="object-contain w-12 h-12"
+                                      />
+                                      <div>
+                                        <h5 class="font-medium text-text-default">
+                                          {furniture.furniture_name}
+                                        </h5>
+                                        {furniture.x !== -1 && furniture.y !== -1 && (
+                                        <p class="text-sm text-diary-icon-hover">
+                                          현재 위치: ({furniture.x}, {furniture.y})
+                                        </p>
+                                        )}
+                                      </div>
+                                      {furniture.x !== -1 && furniture.y !== -1 && (
+                                        <button 
+                                          onClick$={() => {removeFurniture(furniture); reloadPage();}}
+                                          class="ml-auto px-3 py-1 bg-button-color-2 text-white text-sm rounded hover:bg-button-color-2-hover"
+                                        >
+                                          제거
+                                        </button>
+                                      ) 
                                       }
-                                    }}
-                                  >
-                                    <img 
-                                      src={`http://localhost:8000/${furniture.image_path}`} 
-                                      alt={furniture.furniture_name} 
-                                      style={{imageRendering: "pixelated"}} 
-                                      class="object-contain w-24 h-24"
-                                    />
-                                    <span class="text-center font-bold rounded-b-lg w-24 h-12 bg-[#E5E2B6] flex items-center justify-center">
-                                      {furniture.furniture_name}
-                                    </span>
-                                  </div>
-                                  
-                                  {isSelected && (
-                                    <div class="flex gap-2 mt-1">
-                                      <input 
-                                        type="number" 
-                                        min="1" 
-                                        max="10" 
-                                        value={selectedItem?.x || ''}
-                                        onInput$={(e) => {
-                                          const value = (e.target as HTMLInputElement).value;
-                                          const index = selectedFurnitures.value.findIndex(f => f.furniture_name === furniture.furniture_name);
-                                          if (index !== -1) {
-                                            const updated = [...selectedFurnitures.value];
-                                            updated[index] = { ...updated[index], x: parseInt(value) || 0 };
-                                            selectedFurnitures.value = updated;
-                                          }
-                                        }}
-                                        class="w-12 px-1 text-center border rounded"
-                                        placeholder="X"
-                                      />
-                                      <input 
-                                        type="number" 
-                                        min="1" 
-                                        max="10"
-                                        value={selectedItem?.y || ''}
-                                        onInput$={(e) => {
-                                          const value = (e.target as HTMLInputElement).value;
-                                          const index = selectedFurnitures.value.findIndex(f => f.furniture_name === furniture.furniture_name);
-                                          if (index !== -1) {
-                                            const updated = [...selectedFurnitures.value];
-                                            updated[index] = { ...updated[index], y: parseInt(value) || 0 };
-                                            selectedFurnitures.value = updated;
-                                          }
-                                        }}
-                                        class="w-12 px-1 text-center border rounded"
-                                        placeholder="Y"
-                                      />
                                     </div>
-                                  )}
-                                </div>
-                              );
-                            }
-                            ))
-                            :
+                                    
+                                    {/* 위치 수정 입력창 */}
+                                    <div class="flex gap-3 items-center">
+                                      <label class="text-sm font-medium text-green-900">X:</label>
+                                      <input 
+                                        type="number" 
+                                        min="0" 
+                                        max="9" 
+                                        value={furniture.x === -1 ? 1 : furniture.x}
+                                        onInput$={
+                                          (e) => {
+                                            furniture.x = parseInt((e.target as HTMLInputElement).value);
+                                          }
+                                        }
+                                        class="w-16 px-2 py-1 text-center border rounded"
+                                      />
+                                      <label class="text-sm font-medium text-green-900">Y:</label>
+                                      <input 
+                                        type="number" 
+                                        min="0" 
+                                        max="9"
+                                        value={furniture.y === -1 ? 1 : furniture.y} 
+                                        onInput$={
+                                          (e) => {
+                                            furniture.y = parseInt((e.target as HTMLInputElement).value);
+                                          }
+                                        }
+                                        class="w-16 px-2 py-1 text-center border rounded"
+                                      />
+                                      
+                                      <button 
+                                        onClick$={() => {updateFurniturePosition(furniture, furniture.x === -1 ? 1 : furniture.x, furniture.y === -1 ? 1 : furniture.y); reloadPage();}}
+                                        class="ml-auto px-3 py-1 bg-button-color-2 text-white text-sm rounded hover:bg-button-color-2-hover"
+                                      >
+                                        추가
+                                      </button>
+                                    </div>
+                                  </div>
+                                ))}
+
+                                {/* 배치된 가구가 없을 때 */}
+                                {ownedFurnitures.value.length === 0 && (
+                                  <div class="text-center py-8 text-gray-500">
+                                    <p>가구가 없습니다.</p>
+                                    <p class="text-sm">가구를 배치하려면 상점에서 가구를 구매하세요.</p>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            ) :
                             selectedType.value === "avatar" ? (
                               <div class="flex flex-col gap-3 ">
                                 <div>
@@ -346,9 +487,14 @@ export default component$(() => {
                 <div class="flex gap-2">
                     <button 
                         class="flex-1 bg-[#FAD659] hover:bg-[#f8ce3a] text-[#4b3c28] font-bold py-2 px-4 rounded-lg transition-colors"
-                        onClick$={() => {handleChange() }}
+                        onClick$={(e) => { if (selectedType.value === "furniture") {
+                          e.preventDefault();
+                      } else {
+                          handleChange();
+                          reloadPage();
+                      }}}
                     >
-                        저장하기
+                        {selectedType.value === "furniture" ? "가구를 배치해보세요" : "아바타 & 배경 저장하기"}
                     </button>
                     {/* <button 
                         class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-700 font-bold py-2 px-4 rounded-lg transition-colors"

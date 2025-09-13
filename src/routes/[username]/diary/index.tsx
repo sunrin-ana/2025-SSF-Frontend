@@ -1,4 +1,4 @@
-import { component$, useSignal, $, useVisibleTask$, useContext } from "@builder.io/qwik";
+import { component$, useSignal, $, useContext, useVisibleTask$ } from "@builder.io/qwik";
 import type { DocumentHead } from "@builder.io/qwik-city";
 import { useNavigate, useLocation, Link, routeLoader$ } from "@builder.io/qwik-city";
 import axios from "axios";
@@ -32,7 +32,7 @@ export default component$(() => {
   });
   const userData = useContext(AppStateContext);
   const searchQuery = useSignal('');
-  const selectedMonth = useSignal(new Date().getMonth());
+  const selectedMonth = useSignal(new Date().getMonth() + 1);
   const showMonth = useSignal(false);
   const handleMonthChange = $(() => {
     showMonth.value = !showMonth.value;
@@ -40,14 +40,16 @@ export default component$(() => {
   const handleMonthSelect = $((month : number) => {
     selectedMonth.value = month; 
     console.log(selectedMonth.value);
-    filteredEntries.value = entries.value.filter((entry) => {
+    filteredEntries.value = [...entries.value.filter((entry) => {
       const entryMonth = new Date(entry.created_at).getMonth() + 1;
-      return entryMonth === selectedMonth.value;
-    });
+      return entryMonth === month;
+    })];
     console.log(filteredEntries.value);
     showMonth.value = false;
   }); 
-  
+  useVisibleTask$(() => {
+    handleMonthSelect(new Date().getMonth() + 1);
+  });
   const handleSearch = $(() => {
     if(searchQuery.value === '') {
       filteredEntries.value = [...entries.value];
@@ -92,7 +94,7 @@ export default component$(() => {
         </div>
       </div>
 
-      <div class="bg-white rounded-lg border-t-2 border-b-2 border-text-default overflow-hidden">
+      <div class="bg-white border-t-2 border-b-2 border-text-default overflow-hidden">
         <div class="divide-y divide-text-default">
             <div class="px-6 py-2 bg-diary-color transition-colors cursor-pointer">
               <div class="flex items-center justify-between">
@@ -100,8 +102,8 @@ export default component$(() => {
                 <span class="text-sm flex-1 text-end whitespace-nowrap overflow-hidden text-ellipsis text-black font-bold text-default">날짜</span>
               </div>
             </div>
-          { filteredEntries.value.map((entry, index) => (
-            <div key={index} class="px-6 py-2 hover:bg-gray-50 transition-colors cursor-pointer">
+          { filteredEntries.value.map((entry) => (
+            <div key={entry.id} class="px-6 py-2 hover:bg-gray-50 transition-colors cursor-pointer">
               <Link href={`/${location.params.username}/diary/${entry.id}`} class="flex items-center justify-between">
                 <span class="text-base flex-1 text-center whitespace-nowrap overflow-hidden text-ellipsis font-medium text-default">{entry.title}</span>
                 <span class="text-sm flex-1 text-end whitespace-nowrap overflow-hidden text-ellipsis font-medium text-default">{new Date(entry.created_at).toLocaleString()}</span>

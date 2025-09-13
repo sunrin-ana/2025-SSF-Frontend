@@ -1,6 +1,6 @@
-import { component$, useSignal, $, useVisibleTask$} from "@builder.io/qwik";
+import { component$, useSignal, $, useVisibleTask$, useTask$} from "@builder.io/qwik";
 import type { DocumentHead } from "@builder.io/qwik-city";
-import { routeLoader$, useLocation } from "@builder.io/qwik-city";
+import { routeLoader$ } from "@builder.io/qwik-city";
 import { getCookie } from "~/utils/cookie";
 import axios from "axios";
 import DeleteModal from "~/components/features/guestbook/DeleteModal";
@@ -60,8 +60,6 @@ export const useGuestbookLoader = routeLoader$(async ({params, cookie}) => {
   }
 });
 export default component$(() => {
-  const location = useLocation();
-  const username = location.params.username;
   const loaderData = useGuestbookLoader();
   const messages = useSignal<GuestbookContent[]>([]);
   const newMessage = useSignal('');
@@ -69,13 +67,14 @@ export default component$(() => {
   const showDeleteModal = useSignal(false);
   const selectedMessage = useSignal<GuestbookContent>({} as GuestbookContent);
   const updatedMessage = useSignal('');
+  const diaryContainer = useSignal<HTMLElement>();
   const refreshMessages = $(async () => {
     try {
     const res = await axios.get<GuestbookContent[]>(`http://localhost:8000/api/guestbook/${loaderData.value.targetUser.id}`);
     messages.value = res.data;
     console.log(messages.value + " loader");
     } catch (error) {
-        
+        console.error(error);
       console.log("방명록 가져오기 실패" +loaderData.value.targetUser.id);
     }
   });
@@ -83,6 +82,16 @@ export default component$(() => {
     console.log("useTask");
     refreshMessages();
 
+  });
+  useTask$(({track}) => {
+    track(() => messages.value);
+    // setTimeout(() => {
+      if (diaryContainer.value) {
+        setTimeout(() => {
+          diaryContainer.value!.scrollTop = diaryContainer.value!.scrollHeight;
+        }, 0);
+      }
+    // }, 100);
   });
   const handleSubmit = $(async () => {
     if (!newMessage.value.trim()) return;
@@ -127,7 +136,7 @@ export default component$(() => {
   return (
     <div class="flex flex-col h-screen bg-gray-50">
     {showDeleteModal.value && <DeleteModal messages={messages} showDeleteModal={showDeleteModal} selectedMessage={selectedMessage}/>}
-    <div class="flex-1 overflow-y-auto p-4 space-y-4  divide-y-2 divide-gray-200">
+    <div ref={diaryContainer} class="flex-1 overflow-y-auto p-4 space-y-4  divide-y-[1px] divide-gray-200">
       {messages.value.map((msg) => (
         <div key={msg.id} class="flex relative items-start pt-2 space-x-3">
           <div class={`w-14 h-14 rounded-full text-black`}>

@@ -90,11 +90,17 @@ export default component$(() => {
           bind:value={title}
           type="text" 
           placeholder="제목을 입력해주세요." 
-          class="w-full text-2xl font-bold p-2 focus:outline-none"
+          class="w-full text-2xl font-bold p-2 text-black focus:outline-none"
         />
         <div class="flex gap-3">
           <button onClick$={() => nav(`/${location.params.username}/diary`)}>
             <i class="bi bi-trash-fill text-3xl text-black"></i>
+          </button>
+          <button 
+            class="px-2"
+            onClick$={() => showPhotoUploadModal.value = true}
+           >
+            <i class="bi bi-image-fill text-black text-3xl"></i>
           </button>
           <button onClick$={() => handleSend()}>
             <i class="bi bi-send-fill text-3xl text-black"></i>
@@ -104,7 +110,7 @@ export default component$(() => {
       
       {/* Image upload and preview section */}
       <div class="p-4">
-        <div class="flex gap-2 overflow-x-auto py-2">
+        <div class="flex gap-2 overflow-x-auto py-1">
           {selectedImages.value.map((image, index) => (
             <div key={index} class="relative">
               <img 
@@ -114,17 +120,12 @@ export default component$(() => {
               />
               <button 
                 onClick$={() => handleRemoveImage(index)}
-                class="absolute -top-2 -right-2 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center"
+                class="absolute -top-2 -right-2 bg-button-color-1 text-white rounded-full w-6 h-6 flex items-center justify-center"
               >
                 ×
               </button>
             </div>
           ))}
-          <button 
-            onClick$={() => showPhotoUploadModal.value = true}
-           >
-            <i class="bi bi-image-fill text-black text-2xl"></i>
-          </button>
         </div>
 
       </div>
@@ -133,7 +134,7 @@ export default component$(() => {
           ref={textareaRef}
           bind:value={content}
           placeholder="본문을 입력해주세요"
-          class="w-full min-h-[70vh] p-4 bg-white border border-text-default rounded-lg focus:outline-none resize-none leading-relaxed whitespace-pre-wrap"
+          class="w-full min-h-[50vh] p-4 bg-white border border-text-default rounded-lg focus:outline-none resize-none leading-relaxed whitespace-pre-wrap"
           style={{
             backgroundImage: 'linear-gradient(#f1f1f1 1px, transparent 1px)',
                 backgroundSize: '100% 1.5rem',
@@ -142,13 +143,6 @@ export default component$(() => {
                 backgroundPositionY: '0.75rem',
           }}
         />
-      </div>
-      <div >
-          {selectedImages.value.map((file, index) => (
-            <div key={index}>
-              <img src={URL.createObjectURL(file)} alt={`Preview ${index}`} />
-            </div>
-          ))}
       </div>
       {showPhotoUploadModal.value &&  
       <div class="fixed inset-0 bg-black bg-opacity-45 flex items-center justify-center z-50" onClick$={() => showPhotoUploadModal.value = false}>

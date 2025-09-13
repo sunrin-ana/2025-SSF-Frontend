@@ -7,7 +7,7 @@ export const onGet: RequestHandler = async ({ cookie, redirect }) => {
     console.log(jwt + "이것은 auth로 들어온 token");
     if (jwt) {
         try {
-            const res = await axios.get('http://localhost:8000/api/user/profile/쌀숭이', {
+            const res = await axios.get('http://localhost:8000/api/user/me', {
                 headers: {
                     Authorization: `Bearer ${jwt}`,
                 },

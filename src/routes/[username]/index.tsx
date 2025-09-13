@@ -30,15 +30,12 @@ export const useDataLoader = routeLoader$(async ({params, cookie}) => {
   // console.log(userid.data.id + "<- 이것은 아이디");
 
   const user = await axios.get<User>(`http://localhost:8000/api/user/profile/${params.username}`);
-    const [room, avatar, friendRequest, diaries] = await Promise.all([
+    const [room, avatar, friendRequest, diaries, guestbooks] = await Promise.all([
       axios.get(`http://localhost:8000/api/room/layout/${user.data.id}`, { headers }),
       axios.get(`http://localhost:8000/api/avatar/${user.data.id}`, { headers }),
       axios.get(`http://localhost:8000/api/friendship/pending`, { headers }),
-      axios.get(`http://localhost:8000/api/diary/w/${user.data.id}?skip=0&limit=6`, {
-        headers: {
-          Authorization: `Bearer ${cookie.get("access_token")?.value}`,
-        },
-      }),
+      axios.get(`http://localhost:8000/api/diary/w/${user.data.id}?skip=0&limit=6`, { headers }),
+      axios.get(`http://localhost:8000/api/guestbook/${user.data.id}`, { headers }),
     ]);
     
     // const avatar = await axios.get(`http://localhost:8000/api/avatar/${userid.data.id}`, {
@@ -48,10 +45,11 @@ export const useDataLoader = routeLoader$(async ({params, cookie}) => {
     // });
   // console.log(res.data+ "다이어리 데이터 불러오기");
   // console.log("??/" + res.data.diaries);
-  return {diaries: diaries.data, friendRequest: friendRequest.data as FriendRequest[], userdata: {room: room.data, avatar: avatar.data} };
+  // console.log(room.room.room_type);
+  return {diaries: diaries.data, guestbooks: guestbooks.data, friendRequest: friendRequest.data as FriendRequest[], userdata: {room: room.data, avatar: avatar.data} };
 } catch (error : any) {
   console.error("에러 : " + error.config.url);
-  return {diaries: [], friendRequest: [] as FriendRequest[], userdata: {room: [], avatar: [] } };
+  return {diaries: [], guestbooks: [], friendRequest: [] as FriendRequest[], userdata: {room: [], avatar: [] } };
 }
 });
 export default component$(() => {
@@ -67,12 +65,13 @@ export default component$(() => {
     })
     const handleAcceptFriend = $( async (friendship_id : number) => {
         try {
-          console.log(`http://localhost:8000/api/friendship/${friendship_id}/accept`);
-            const res = await axios.put(`http://localhost:8000/api/friendship/${friendship_id}/accept`, {
+          console.log(getCookie("access_token"));
+          const res = await axios.put(`http://localhost:8000/api/friendship/${friendship_id}/accept`, {}, {
                 headers: {
-                    Authorization: `Bearer ${getCookie("access_token")}`,
+                  Authorization: `Bearer ${getCookie("access_token")}`,
                 },
             })   
+            console.log(res.data);
             data.value.friendRequest = data.value.friendRequest.filter((friend) => friend.id !== friendship_id);
             
         } catch (error : any) {
@@ -91,7 +90,7 @@ export default component$(() => {
         <section class="mb-6">
           <div class="flex justify-between">
             <h2 class="text-xl font-bold mb-2">Mini Room</h2>
-            <Link href="/miniroom" class="text-base text-[#4b3c28] font-semibold">
+            <Link href="room" class="text-base text-[#4b3c28] font-semibold">
               <i class="bi bi-caret-right"></i> 미니룸 이동
             </Link>
           </div>
@@ -120,12 +119,12 @@ export default component$(() => {
                 <div class="flex-1 pt-7 justify-start w-full lg:w-[220px] text-base lg:mt-0">
                   <div class="border-t border-dashed border-[#4b3c28] pt-2 pb-2">
                     <div class="flex justify-between">
-                      <span class="flex-1">다이어리 {data.value.diaries.length}개</span>
+                      <Link href={`/${location.params.username}/diary`} class="flex-1">다이어리 {data.value.diaries.length}개</Link>
                       {userData.username === location.params.username && <span onclick$={() => {showMyFriendsRequest.value = true}} class="flex-1 hover:text-[#4b3c28] cursor-pointer hover:underline">친구 요청 {data.value.friendRequest.length}개</span>}
                     </div>
                   </div>
                   <div class="border-t border-b border-dashed border-[#4b3c28] pt-2 pb-2">
-                    <span class="flex-1">방명록 4개</span>
+                    <Link href={`/${location.params.username}/guestbook`} class="flex-1">방명록 {data.value.guestbooks.length}개</Link>
                   </div>
                 </div>
               </section>
@@ -141,9 +140,9 @@ export default component$(() => {
                     {data.value.friendRequest.length > 0 ? (
                       <div class="divide-y-2 divide-gray-200 max-h-64 w-full overflow-y-auto">
                       {data.value.friendRequest.map((friend, i) => (
-                        <div key={i} class="flex items-center justify-between border-b-2 border-gray-200 py-3">
-                          <div class="flex items-center gap-3"><span class="font-medium text-sm">{friend.friend_username}</span></div>
-                          <button class="text-black hover:text-red-500" onclick$={() => {handleAcceptFriend(friend.id)}}><i class="bi bi-check"></i></button>
+                        <div key={i} class="flex p-2 items-center justify-between border-b-2 border-gray-200 py-3">
+                          <div class="flex items-center gap-3"><span class="font-medium text-lg">{friend.friend_username}</span></div>
+                          <button class="text-black hover:text-red-500 flex items-center justify-center" onclick$={() => {handleAcceptFriend(friend.id)}}><i class="bi bi-check text-lg"></i></button>
                         </div>
                       ))}
                     </div>

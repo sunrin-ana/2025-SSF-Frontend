@@ -3,7 +3,6 @@ import terminate from "~/assets/images/terminate.svg";
 import { useNavigate, useLocation } from "@builder.io/qwik-city";
 import { Link } from "@builder.io/qwik-city";
 import { deleteCookie, getCookie } from "~/utils/cookie";
-import { AddFriends } from "~/components/features/AddFriends";  
 import axios from "axios";
 
 export default component$(({ showAddFriends }: { showAddFriends: Signal<boolean> }) => {

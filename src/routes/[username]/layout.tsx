@@ -1,12 +1,10 @@
-import { component$, Slot, useServerData, useSignal } from "@builder.io/qwik";
+import { component$, Slot, useSignal } from "@builder.io/qwik";
 import { type DocumentHead, RequestHandler, routeLoader$ } from "@builder.io/qwik-city";
 import Header from "~/components/layout/Header";
 import { AddFriends } from "~/components/features/AddFriends";
 import axios from "axios";
-import jwt from "jsonwebtoken";
 import { useContextProvider } from "@builder.io/qwik";
 import { AppStateContext } from "~/utils/context";
-import { deleteCookie } from "~/utils/cookie";
 export const onRequest: RequestHandler = async ({ cookie, sharedMap, redirect , params}) => {
     const token = cookie.get("access_token")?.value; 
     console.log(token + "이것은 유저페이지로 들어온 token");

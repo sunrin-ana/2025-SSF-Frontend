@@ -1,4 +1,4 @@
-import { component$, $, useSignal, useContext } from "@builder.io/qwik";
+import { component$, $,  } from "@builder.io/qwik";
 import { DocumentHead, useNavigate, routeLoader$, Link, useLocation } from "@builder.io/qwik-city";
 import axios from "axios";
 import { getCookie } from "~/utils/cookie";
@@ -7,7 +7,7 @@ import { getCookie } from "~/utils/cookie";
 
 type DiaryResponse = {diary: DiaryEntry, myInfo: number } | { detail: string };
 
-export const useDiaryLoader = routeLoader$<DiaryResponse>(async ({params, cookie, status}) => {
+export const useDiaryLoader = routeLoader$<DiaryResponse>(async ({params, cookie}) => {
     const diary_id = params.diary_id;
     try {
         console.log(diary_id);
@@ -56,36 +56,63 @@ export default component$(() => {
     const { diary, myInfo } = diaryLoader.value;
     
     return (
-        <div class="p-6">
-            <div class="flex border-b-2 border-text-default justify-between items-center mb-8">
-                <h1 class="text-2xl font-bold">{diary.title}</h1> 
-                <div class="flex flex-row justify-between items-center">
-                {diary.user_id === myInfo && (
-                <div class="flex gap-3">
-                  <button onClick$={handleDelete} >
-                    <i class="bi bi-trash-fill text-3xl text-black"></i>
-                  </button>
-                  <Link href={`/${location.params.username}/diary/${location.params.diary_id}/edit/`}>
-                    <i class="bi bi-send-fill text-3xl text-black"></i>
-                  </Link>
+        <div class="p-6 max-w-6xl mx-auto">
+            <div class="border-b-2 border-text-default pb-4 mb-8">
+                <div class="flex justify-between items-center">
+                    <h1 class="text-3xl font-bold text-gray-800">{diary.title}</h1> 
+                    {diary.user_id === myInfo && (
+                    <div class="flex gap-4">
+                        <button 
+                            onClick$={handleDelete}
+                            class="text-gray-600 hover:text-red-500 transition-colors"
+                            aria-label="일기 삭제"
+                        >
+                            <i class="bi bi-trash-fill text-2xl"></i>
+                        </button>
+                        <Link 
+                            href={`/${location.params.username}/diary/${location.params.diary_id}/edit/`}
+                            class="text-gray-600 hover:text-blue-500 transition-colors"
+                            aria-label="일기 수정"
+                        >
+                            <i class="bi bi-send-fill text-2xl"></i>
+                        </Link>
+                    </div>
+                    )}
                 </div>
-                )}
+                <p class="text-sm text-gray-500 mt-2">
+                    {new Date(diary.created_at).toLocaleDateString('ko-KR', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric',
+                        weekday: 'long'
+                    })}
+                </p>
             </div>
-              </div>
-             
-            <div class="mt-8 flex flex-col gap-4">
-              <div class="flex gap-4 overflow-auto border-t-[1px] border-b-[1px] border-text-default p-2">
-              {diaryLoader.value.diary.images.map((image, index) => (
-                <img key={index} src={`http://localhost:8000/${image}`} alt={`일기 ${index + 1}`} class="max-w-full h-auto max-h-64" />
-              ))}
-              </div>
-              
-              <p class="whitespace-pre-wrap ">{diaryLoader.value.diary.content}</p>
+            
+            <div class="mt-8 space-y-8">
+                {diary.images.length > 0 && (
+                    <div class="flex overflow-x-auto py-4 gap-4">
+                        {diary.images.map((image, index) => (
+                               <img 
+                                    src={`http://localhost:8000/${image}`} 
+                                    alt={`일기 이미지 ${index + 1}`} 
+                                    class="w-auto h-64 object-contain border border-button-color-2 rounded-lg"
+                                    loading="lazy"
+                                />
+                        ))}
+                    </div>
+                )}
+                
+                <div class="prose max-w-none">
+                    <p class="whitespace-pre-wrap text-gray-700 leading-relaxed text-lg">
+                        {diary.content}
+                    </p>
+                </div>
             </div>
             
             {('detail' in diaryLoader.value) && (
-                <div class="flex border-b-2 border-text-default justify-center items-center w-full h-full">
-                <p>일기가 없습니다.</p>
+                <div class="text-center py-12">
+                    <p class="text-gray-500">일기를 찾을 수 없습니다.</p>
                 </div>
             )}
         </div>

@@ -2,7 +2,7 @@ import { component$, Signal, $ } from "@builder.io/qwik";
 import axios from "axios";
 import { getCookie } from "~/utils/cookie";
 
-export const BuyModal = component$(({ showBuyModal, item, mydotory, itemdotory}: {showBuyModal: Signal<boolean>, item: any, mydotory: number, itemdotory: number}) => {
+export const BuyModal = component$(({ showBuyModal, item, mydotory, itemdotory}: {showBuyModal: Signal<boolean>, item: any, mydotory: Signal<number>, itemdotory: number}) => {
     const handleBuy = $(async() => {
         try {
             const res = await axios.post(`http://localhost:8000/api/store/0?product_name=${item.name}`, {
@@ -12,6 +12,7 @@ export const BuyModal = component$(({ showBuyModal, item, mydotory, itemdotory}:
                 },
             }) 
             console.log(res.data);
+            mydotory.value  -= itemdotory;
             showBuyModal.value = false;
         } catch (error) {
             console.log(error);
@@ -26,7 +27,7 @@ export const BuyModal = component$(({ showBuyModal, item, mydotory, itemdotory}:
             <p> {item.name} </p>
             <p class="font-bold text-2xl"> 정말 구매하시겠습니까?</p>
             
-            <p class="text-gray-500">구매 후 잔액: {mydotory - itemdotory}</p>
+            <p class="text-gray-500">구매 후 잔액: {mydotory.value - itemdotory}</p>
             <div class="flex gap-2">
             <button onclick$={handleBuy} class="bg-diary-color hover:bg-diary-icon-hover rounded-lg p-2">
                 구매하기

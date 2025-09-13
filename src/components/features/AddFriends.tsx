@@ -19,6 +19,7 @@ export const AddFriends = component$(({ showAddFriends }: { showAddFriends: Sign
         console.log(error);
       }
     })
+    const errorMessage = useSignal('');
     const handleAddFriend = $((username: string) => {
       try {
         axios.post(`http://localhost:8000/api/friendship/request`, {
@@ -29,10 +30,12 @@ export const AddFriends = component$(({ showAddFriends }: { showAddFriends: Sign
           },
         })
         .then((res) => {
-
+            console.log(res.data);
+            myfriends.value =  [...myfriends.value.filter((friend) => friend.username !== username) ];
         })
       } catch (error : any) {
         console.log(error.response?.data?.detail);
+        errorMessage.value = error.response?.data?.ms;
       }
     })
     const handleSearch = $((query: string) => {
@@ -48,6 +51,7 @@ export const AddFriends = component$(({ showAddFriends }: { showAddFriends: Sign
   })
     const handleDeleteFriend = $((friendship_id : number) => {
       try {
+        console.log(friendship_id + getCookie("access_token")!);
         axios.delete(`http://localhost:8000/api/friendship/${friendship_id}`, {
           headers: {
             Authorization: `Bearer ${getCookie("access_token")}`,
@@ -55,10 +59,11 @@ export const AddFriends = component$(({ showAddFriends }: { showAddFriends: Sign
         })
         .then((res) => {
           console.log(res.data);
-          myfriends.value = myfriends.value.filter((friend) => friend.id !== friendship_id);
+          myfriends.value =  [...myfriends.value.filter((friend) => friend.id !== friendship_id) ];
         })
       } catch (error : any) {
         console.log(error.response?.data?.detail);
+        errorMessage.value = error.response?.data?.detail;
       }
     })
     return (
@@ -115,6 +120,7 @@ export const AddFriends = component$(({ showAddFriends }: { showAddFriends: Sign
                         </div>
                       ))}
                     </div>
+                    <p class="text-red-500">{errorMessage.value}</p>
                   </div></div>
                 </div>
     );
